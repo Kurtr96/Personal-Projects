@@ -1,0 +1,46 @@
+{
+  "updated": "2026-12-18",
+  "layers": [
+    {
+      "layer": "county",
+      "file": "county.geojson",
+      "title": "County boundary"
+    },
+    {
+      "layer": "private",
+      "file": "private.geojson",
+      "title": "Private land",
+      "source": "Computed: county minus all mapped public, tribal, military and city land"
+    },
+    {
+      "layer": "ownership",
+      "file": "ownership.geojson",
+      "title": "Public and protected land (CPAD)",
+      "source": "California Protected Areas Database (CPAD), CA Natural Resources Agency"
+    },
+    {
+      "layer": "city",
+      "file": "city.geojson",
+      "title": "Incorporated city",
+      "source": "US Census TIGERweb, Incorporated Places"
+    },
+    {
+      "layer": "tribal",
+      "file": "tribal.geojson",
+      "title": "Tribal land",
+      "source": "US Census TIGERweb, American Indian reservations and trust land"
+    },
+    {
+      "layer": "military",
+      "file": "military.geojson",
+      "title": "Military installation",
+      "source": "US Census TIGERweb, Military Installations"
+    },
+    {
+      "layer": "wilderness",
+      "file": "wilderness.geojson",
+      "title": "Wilderness or Wilderness Study Area",
+      "source": "USFS EDW National Wilderness Areas; BLM NLCS Wilderness and Wilderness Study Areas"
+    }
+  ]
+}
