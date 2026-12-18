@@ -266,8 +266,16 @@
   map.getPane('hydro').style.pointerEvents = 'none';
   const ov = { water: false, hydro: false, mines: true };
   try { Object.assign(ov, JSON.parse(localStorage.getItem('gpgis.overlays') || '{}')); } catch (_) {}
+  const TRANSPARENT = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   const ovLayers = {
-    water: null, mines: null,
+    mines: null,
+    // Land more than 100 ft from mapped water, pre-rendered as tiles by
+    // scripts/build_water_tiles.py. Drawn in the closed-land pane so the gray
+    // never doubles up; missing tiles are fully transparent.
+    water: L.tileLayer('data/water_tiles/{z}/{x}/{y}.png', {
+      pane: 'cls-closed', minNativeZoom: 8, maxNativeZoom: 14, maxZoom: 19,
+      bounds: [[32.5, -117.65], [33.55, -116.05]], errorTileUrl: TRANSPARENT,
+    }),
     // USGS's pre-drawn NHD tiles (transparent PNGs); native tiles stop at zoom 16.
     hydro: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}', {
       pane: 'hydro', maxNativeZoom: 16, maxZoom: 19, attribution: 'USGS The National Map: National Hydrography Dataset',
@@ -291,21 +299,14 @@
   async function loadOverlay(name) {
     if (ovLayers[name] || ovLoading[name]) return ovLoading[name];
     ovLoading[name] = (async () => {
-      const r = await fetch(`data/${name === 'mines' ? 'gold_mines' : 'far_from_water'}.geojson`);
+      const r = await fetch('data/gold_mines.geojson');
       if (!r.ok) throw new Error(r.status);
       const gj = await r.json();
-      if (name === 'mines') {
-        ovLayers.mines = L.geoJSON(gj, { pointToLayer: mineMarker, onEachFeature: (f, l) => l.bindPopup(minePopup(f.properties)) });
-        document.getElementById('mines-count').textContent = `(${gj.features.length})`;
-      } else {
-        // Same pane and style as closed land, so gray never doubles up. Clicks
-        // pass through to the land underneath.
-        ovLayers.water = L.geoJSON(gj, { pane: 'cls-closed', interactive: false, style: () => styleFor('closed') });
-      }
+      ovLayers.mines = L.geoJSON(gj, { pointToLayer: mineMarker, onEachFeature: (f, l) => l.bindPopup(minePopup(f.properties)) });
+      document.getElementById('mines-count').textContent = `(${gj.features.length})`;
     })();
     try { await ovLoading[name]; } catch (err) {
       console.warn('Could not load overlay', name, err);
-      if (name === 'water') document.getElementById('water-note').textContent = '(data not downloaded yet: run scripts/fetch_water.py)';
     } finally { ovLoading[name] = null; }
   }
 

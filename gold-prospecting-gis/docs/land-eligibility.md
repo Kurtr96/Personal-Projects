@@ -74,6 +74,24 @@ San Diego County produced about 219,800 oz of gold through 1959, almost all of i
 
 Much of that belt is private land, Cuyamaca Rancho State Park or tribal land, so the open land that's left is mostly Cleveland National Forest around the edges. That's exactly what this map is meant to show. Good next layers: historic mine locations (USGS MRDS), geology (gold-bearing Julian Schist), active mining claims (BLM MLRS), and streams.
 
+## Water filter: which water counts
+
+Placer gold is heavy, so it settles where water slows down: in stream gravels, on bedrock, behind boulders, on the inside of bends and in old channels. USGS notes that as much as 90% of the gold recovered from stream placers is found in the bottom 3 feet of gravel and the top foot of bedrock. So the near-water filter keeps land within 100 ft of natural water and grays out the rest.
+
+| Counted | NHD feature | Why |
+|---|---|---|
+| Yes | Streams and rivers: perennial, intermittent and ephemeral (flowline type 460) | Where placers form. In San Diego County most channels are intermittent or ephemeral, and dry washes count. |
+| Yes | Artificial paths (flowline type 558) | The channel line NHD draws through rivers and lakes; without them, gaps would appear. |
+| Yes | Stream and river areas, washes, areas of complex channels (area types 460, 484, 537) | Wide channels and desert washes, such as those in the San Ysidro Mountains where small placers are reported. |
+| Yes | Lakes and ponds (waterbody type 390) | You asked for ponds. Gold is only likely where a stream feeds in, but the shoreline is kept. |
+| No | Canals and ditches, pipelines, underground conduits, connectors | Man-made; no natural gravel concentration. |
+| No | Reservoirs (436) | Drowned valleys behind dams, and nearly all are closed water-district land anyway. Their feeder streams are still counted. |
+| No | Swamps and marshes, playas, estuaries, the coastline | Not placer settings. |
+
+**What 100 ft means in practice:** NHD's 1:24,000 mapping standard puts 90% of well-defined features within 40 ft of their true position, and small or meandering streams can be off by more. A 100 ft corridor leaves room for that error plus the channel and its low banks. It won't capture higher bench gravels (old stream terraces) that can sit well above and away from today's channel.
+
+Historic placer gold in the county was minor: about 700 oz, against about 219,800 oz from lode mines. Reported placer spots include Banner Creek (near the Banner Creek placer deposits at about 3,400 ft), the creek near Julian where Fred Coleman found placer gold in 1869, the San Diego River, and dry washes in the San Ysidro Mountains. Use the gold mines layer alongside the filter: streams draining the lode mines around Julian, Banner and Pine Valley are the best candidates.
+
 ## Sources
 
 - [43 CFR 3809.5, casual use definition (govinfo)](https://www.govinfo.gov/content/pkg/CFR-2011-title43-vol2/pdf/CFR-2011-title43-vol2-sec3809-5.pdf)
@@ -94,4 +112,8 @@ Much of that belt is private land, Cuyamaca Rancho State Park or tribal land, so
 - [Fish and Game Code 5653.1](https://california.public.law/codes/fish_and_game_code_section_5653.1)
 - [State Water Board: Suction dredge mining](https://water.waterboards.ca.gov/water_issues/programs/npdes/suction_dredge_mining.html)
 - [Western Mining History: Julian–Banner district](https://westernmininghistory.com/library/526/page1), [Pine Valley district](https://westernmininghistory.com/library/537/page1), [San Diego County gold production](https://westernmininghistory.com/library/48/page1)
+- [USGS: Prospecting for gold in the United States](https://pubs.usgs.gov/gip/prospect2/prospectgip.html), [USGS fact sheet on placer gold (90% in lowest gravels and top of bedrock)](https://pubs.usgs.gov/fs/1998/0058/report.pdf), [USGS Bulletin 1857-G: Gold in placer deposits](https://pubs.usgs.gov/publication/b1857G)
+- [USGS: NHD positional accuracy](https://usgs.gov/faqs/what-positional-accuracy-national-hydrography-dataset-nhd), [NHD feature classes data dictionary](https://www.usgs.gov/ngp-standards-and-specifications/national-hydrography-dataset-nhd-data-dictionary-feature-classes)
+- [Western Mining History: Banner Creek placer deposits](https://westernmininghistory.com/mine-detail/10140517/), [Times of San Diego: San Diego County's mining era](https://timesofsandiego.com/arts/2025/12/08/gold-in-the-mountains-the-story-of-san-diego-countys-amazing-mining-era/), [Gold prospecting near San Diego](https://www.goldrushnuggets.com/goprnesandic.html)
+- [USGS Mineral Resources Data System (MRDS)](https://mrdata.usgs.gov/mrds/)
 - [BLM Surface Management Agency service](https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/MapServer)

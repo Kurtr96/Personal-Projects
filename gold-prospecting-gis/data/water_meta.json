@@ -1,0 +1,24 @@
+{
+  "updated": "2026-12-18",
+  "buffer_ft": 100,
+  "share_near_water": 0.2015,
+  "feature_counts": {
+    "NHDFlowline 46003": 8410,
+    "NHDFlowline 46007": 74957,
+    "NHDFlowline 55800": 3494,
+    "NHDFlowline 46006": 1006,
+    "NHDFlowline 46000": 5,
+    "NHDArea 46006": 15,
+    "NHDArea 46003": 4,
+    "NHDArea 48400": 60,
+    "NHDArea 46000": 3,
+    "NHDWaterbody 39001": 1131,
+    "NHDWaterbody 39004": 1400,
+    "NHDWaterbody 39012": 6,
+    "NHDWaterbody 39005": 135,
+    "NHDWaterbody 39000": 160,
+    "NHDWaterbody 39006": 5,
+    "NHDWaterbody 39010": 18,
+    "NHDWaterbody 39011": 3
+  }
+}

@@ -11,6 +11,10 @@ A web map for finding places in San Diego County where recreational gold panning
   - **Private: permission only** (light gray): private land and private preserves
   - **Closed** (dark gray): military, tribal land, state parks, county and city land, wildlife refuges and reserves, incorporated cities
 - **Closed** covers everything that isn't open, with a checkbox for each kind (military, tribal, state parks, county and city land, wildlife areas, cities, other public land, private land, and restricted land to check first), so you can see what's behind the gray. All closed land is drawn in one flat shade, even where kinds overlap.
+- **Overlays:**
+  - **Near-water filter:** grays out everything more than 100 ft from a natural stream, wash, lake or pond in the USGS National Hydrography Dataset (NHD). About 20% of the county is within 100 ft of mapped water.
+  - **Water lines:** USGS's own NHD map tiles, showing named creeks and rivers.
+  - **Gold mines and prospects:** 300 gold sites from the USGS Mineral Resources Data System (MRDS), each linking to its USGS record.
 - Click any area to see who manages it, why it's classified that way, and links to the source data. The **Data sources** section in the sidebar links every dataset and map service.
 
 The reasoning and sources behind every class are in [docs/land-eligibility.md](docs/land-eligibility.md).
@@ -32,7 +36,17 @@ pip install -r requirements.txt
 python3 scripts/fetch_land_status.py
 ```
 
-This downloads the layers into `data/` and takes about 15 seconds. Sources:
+This downloads the layers into `data/` and takes about 15 seconds. The overlays have their own scripts:
+
+```bash
+python3 scripts/fetch_gold_mines.py     # USGS MRDS gold sites, a few seconds
+python3 scripts/fetch_water.py          # NHD near-water filter, about 15 minutes
+python3 scripts/build_water_tiles.py    # renders the filter as map tiles, about 1 minute
+```
+
+`fetch_water.py` downloads about 280 MB of NHD data to a temporary folder (or `--cache DIR`) and keeps only San Diego County. Its full-detail output, `data/far_from_water.geojson`, is too large for a browser and isn't committed; the map uses the tiles in `data/water_tiles/`.
+
+Sources:
 
 | Layer | Source |
 |---|---|
@@ -40,6 +54,8 @@ This downloads the layers into `data/` and takes about 15 seconds. Sources:
 | Public and protected land by managing agency | California Protected Areas Database (CPAD), CA Natural Resources Agency |
 | Wilderness | USFS EDW national wilderness, BLM NLCS wilderness and Wilderness Study Areas |
 | Private land | Computed: the county minus everything above |
+| Near-water filter, water lines | USGS National Hydrography Dataset (high resolution) |
+| Gold mines and prospects | USGS Mineral Resources Data System (MRDS); not updated since 2011 |
 
 ## Project layout
 
