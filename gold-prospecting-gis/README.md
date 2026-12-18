@@ -62,3 +62,7 @@ vendor/                 Leaflet 1.9.4
 ## Ideas for next layers
 
 Historic mines (USGS MRDS), geology (gold-bearing Julian Schist), streams and drainages, active mining claims (BLM MLRS), and saved field notes and finds.
+
+## Live site
+
+Hosted with GitHub Pages at https://kurtr96.github.io/Personal-Projects/gold-prospecting-gis/ (Pages serves the repo's `main` branch from the root; `.nojekyll` at the repo root serves files as-is).
