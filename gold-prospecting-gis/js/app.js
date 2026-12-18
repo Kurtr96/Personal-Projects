@@ -60,15 +60,27 @@
   E.order.slice().reverse().forEach((cls, i) => {
     const p = map.createPane('cls-' + cls);
     p.style.zIndex = 410 + i;
+    if (E.classes[cls].layerOpacity) p.style.opacity = E.classes[cls].layerOpacity;
   });
   map.createPane('county').style.zIndex = 450;
   map.getPane('county').style.pointerEvents = 'none';
 
-  const groups = Object.fromEntries(E.order.map(c => [c, L.layerGroup().addTo(map)]));
-  const counts = Object.fromEntries(E.order.map(c => [c, 0]));
-  let visible = { closed: true, permission: true, check: true, open: true };
-  try { visible = { ...visible, ...JSON.parse(localStorage.getItem('gpgis.visible') || '{}') }; } catch (_) {}
+  // Layer groups: one per class, except Closed, which gets one per kind
+  // ("closed.military", "closed.tribal", ...) so each can be toggled.
+  const subKeys = E.closedKinds.map(k => 'closed.' + k.key);
+  const keys = [...subKeys, ...E.order.filter(c => c !== 'closed')];
+  const groups = Object.fromEntries(keys.map(k => [k, L.layerGroup().addTo(map)]));
+  const counts = Object.fromEntries(keys.map(k => [k, 0]));
 
+  let visible = Object.fromEntries(keys.map(k => [k, true]));
+  try {
+    const saved = JSON.parse(localStorage.getItem('gpgis.visible') || '{}');
+    // Older saves had a single "closed" switch: apply it to every kind.
+    if ('closed' in saved) for (const k of subKeys) if (!(k in saved)) saved[k] = saved.closed;
+    for (const k of keys) if (k in saved) visible[k] = !!saved[k];
+  } catch (_) {}
+
+  const layerMeta = {}; // manifest entries by layer id, for source links
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function styleFor(cls) {
@@ -76,27 +88,89 @@
     return { color: c.stroke, weight: c.weight, fillColor: c.fill, fillOpacity: c.fillOpacity, dashArray: c.dashArray || null };
   }
 
+  function swatch(c) {
+    const a = (c.layerOpacity || 1) * c.fillOpacity;
+    return `<span class="sw" style="background:${c.fill}${Math.round(a * 255).toString(16).padStart(2, '0')};border-color:${c.stroke};${c.dashArray ? 'border-style:dashed' : ''}"></span>`;
+  }
+  const countTag = n => n ? ` <span class="count">(${n})</span>` : '';
+
   function renderLegend() {
     document.getElementById('legend').innerHTML = E.order.map(k => {
       const c = E.classes[k];
+      if (k !== 'closed') {
+        return `<li><label>
+          <input type="checkbox" id="vis-${k}" data-key="${k}" ${visible[k] ? 'checked' : ''}>
+          ${swatch(c)}
+          <span><b>${c.label}${countTag(counts[k])}</b><small>${c.note}</small></span>
+        </label></li>`;
+      }
+      const total = subKeys.reduce((n, sk) => n + counts[sk], 0);
       return `<li><label>
-        <input type="checkbox" id="vis-${k}" data-cls="${k}" ${visible[k] ? 'checked' : ''}>
-        <span class="sw" style="background:${c.fill}${Math.round(c.fillOpacity * 255).toString(16).padStart(2, '0')};border-color:${c.stroke};${c.dashArray ? 'border-style:dashed' : ''}"></span>
-        <span><b>${c.label} ${counts[k] ? `<span class="count">(${counts[k]})</span>` : ''}</b><small>${c.note}</small></span>
-      </label></li>`;
+          <input type="checkbox" id="vis-closed" data-parent="closed">
+          ${swatch(c)}
+          <span><b>${c.label}${countTag(total)}</b><small>${c.note}</small></span>
+        </label>
+        <ul class="kinds">${E.closedKinds.map(kind => {
+          const sk = 'closed.' + kind.key;
+          const src = kind.sources.map(([id, label]) => {
+            const url = layerMeta[id]?.links?.[0]?.url;
+            return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>` : '';
+          }).filter(Boolean).join(', ');
+          return `<li><label>
+            <input type="checkbox" id="vis-closed-${kind.key}" data-key="${sk}" ${visible[sk] ? 'checked' : ''}>
+            <span>${kind.label}${countTag(counts[sk])}</span>
+          </label>${src ? `<small class="src">Source: ${src}</small>` : ''}</li>`;
+        }).join('')}</ul>
+      </li>`;
     }).join('');
+    syncParent();
   }
-  document.getElementById('legend').addEventListener('change', e => {
-    const k = e.target.dataset.cls; if (!k) return;
-    visible[k] = e.target.checked;
+
+  // The Closed box is checked when every kind is on, half-checked when some are.
+  function syncParent() {
+    const box = document.getElementById('vis-closed'); if (!box) return;
+    const on = subKeys.filter(k => visible[k]).length;
+    box.checked = on === subKeys.length;
+    box.indeterminate = on > 0 && on < subKeys.length;
+  }
+
+  function apply(k) {
     visible[k] ? groups[k].addTo(map) : map.removeLayer(groups[k]);
+  }
+
+  document.getElementById('legend').addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.parent === 'closed') {
+      for (const k of subKeys) {
+        visible[k] = t.checked;
+        apply(k);
+        const box = document.querySelector(`[data-key="${k}"]`);
+        if (box) box.checked = t.checked;
+      }
+    } else if (t.dataset.key) {
+      visible[t.dataset.key] = t.checked;
+      apply(t.dataset.key);
+    } else return;
+    syncParent();
     try { localStorage.setItem('gpgis.visible', JSON.stringify(visible)); } catch (_) {}
   });
+
+  const linkList = links => links?.length
+    ? ' · ' + links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')
+    : '';
+
+  function renderSources(manifest) {
+    document.getElementById('sources-list').innerHTML = manifest.layers.map(l => `
+      <li><b>${esc(l.title)}</b><small>${esc(l.source || '')}</small>
+      ${l.links?.length ? `<small>${l.links.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join(' · ')}</small>` : ''}</li>`).join('');
+    document.getElementById('sources').hidden = false;
+  }
 
   function showInfo(src, props, verdict) {
     const c = E.classes[verdict.cls];
     const rows = [
       ['Layer', src.title],
+      ['Kind', verdict.sub && E.closedKinds.find(k => k.key === verdict.sub)?.label],
       ['Name', props.name],
       ['Managed by', props.agency_name || props.agency],
       ['Unit', props.unit],
@@ -105,17 +179,19 @@
       <p class="verdict" style="background:${c.fill}33;border-left:4px solid ${c.stroke}">${esc(c.label)}</p>
       <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
       <p>${esc(verdict.why)}</p>
-      ${src.source ? `<p><small>Source: ${esc(src.source)}</small></p>` : ''}`;
+      ${src.source ? `<p><small>Source: ${esc(src.source)}${linkList(src.links)}</small></p>` : ''}`;
     document.getElementById('info').hidden = false;
   }
 
   function addLayer(src, gj) {
     for (const f of gj.features || []) {
       const verdict = E.classify(src.layer, f.properties || {});
+      const key = verdict.cls === 'closed' ? 'closed.' + verdict.sub : verdict.cls;
+      if (!groups[key]) { console.warn('No layer group for', key); continue; }
       const lyr = L.geoJSON(f, { pane: 'cls-' + verdict.cls, style: () => styleFor(verdict.cls) });
       lyr.on('click', () => showInfo(src, f.properties || {}, verdict));
-      lyr.addTo(groups[verdict.cls]);
-      counts[verdict.cls]++;
+      lyr.addTo(groups[key]);
+      counts[key]++;
     }
   }
 
@@ -133,6 +209,8 @@
       return;
     }
     status.textContent = 'Loading land status…';
+    for (const l of manifest.layers) layerMeta[l.layer] = l;
+    renderSources(manifest);
     for (const src of manifest.layers) {
       try {
         const r = await fetch('data/' + src.file);
@@ -146,7 +224,7 @@
         console.warn('Could not load', src.file, err);
       }
     }
-    for (const k of E.order) if (!visible[k]) map.removeLayer(groups[k]);
+    for (const k of keys) apply(k);
     status.className = 'note';
     status.textContent = manifest.updated ? `Data downloaded ${manifest.updated}.` : '';
     renderLegend();

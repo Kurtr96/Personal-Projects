@@ -4,43 +4,121 @@
     {
       "layer": "county",
       "file": "county.geojson",
-      "title": "County boundary"
+      "title": "County boundary and coastline",
+      "source": "US Census TIGER counties, clipped to land",
+      "links": [
+        {
+          "label": "TIGERweb home page",
+          "url": "https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html"
+        },
+        {
+          "label": "County service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/82"
+        },
+        {
+          "label": "Landmass service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/USLandmass/MapServer/0"
+        },
+        {
+          "label": "Water service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Hydro/MapServer/1"
+        }
+      ]
     },
     {
       "layer": "private",
       "file": "private.geojson",
       "title": "Private land",
-      "source": "Computed: county minus all mapped public, tribal, military and city land"
+      "source": "Computed: county minus all mapped public, tribal, military and city land",
+      "links": []
     },
     {
       "layer": "ownership",
       "file": "ownership.geojson",
       "title": "Public and protected land (CPAD)",
-      "source": "California Protected Areas Database (CPAD), CA Natural Resources Agency"
+      "source": "California Protected Areas Database (CPAD), CA Natural Resources Agency",
+      "links": [
+        {
+          "label": "CPAD home page",
+          "url": "https://www.calands.org/cpad/"
+        },
+        {
+          "label": "CPAD map service",
+          "url": "https://gis.cnra.ca.gov/arcgis/rest/services/Boundaries/CPAD_AgencyClassification/MapServer/0"
+        }
+      ]
     },
     {
       "layer": "city",
       "file": "city.geojson",
       "title": "Incorporated city",
-      "source": "US Census TIGERweb, Incorporated Places"
+      "source": "US Census TIGER, Incorporated Places",
+      "links": [
+        {
+          "label": "TIGERweb home page",
+          "url": "https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html"
+        },
+        {
+          "label": "Incorporated places service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/28"
+        }
+      ]
     },
     {
       "layer": "tribal",
       "file": "tribal.geojson",
       "title": "Tribal land",
-      "source": "US Census TIGERweb, American Indian reservations and trust land"
+      "source": "US Census TIGER, American Indian reservations and off-reservation trust land",
+      "links": [
+        {
+          "label": "TIGERweb home page",
+          "url": "https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html"
+        },
+        {
+          "label": "Reservations service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/36"
+        },
+        {
+          "label": "Trust land service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/tigerWMS_Current/MapServer/38"
+        }
+      ]
     },
     {
       "layer": "military",
       "file": "military.geojson",
       "title": "Military installation",
-      "source": "US Census TIGERweb, Military Installations"
+      "source": "US Census TIGER, Military Installations",
+      "links": [
+        {
+          "label": "TIGERweb home page",
+          "url": "https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html"
+        },
+        {
+          "label": "Military installations service",
+          "url": "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Special_Land_Use_Areas/MapServer/3"
+        }
+      ]
     },
     {
       "layer": "wilderness",
       "file": "wilderness.geojson",
       "title": "Wilderness or Wilderness Study Area",
-      "source": "USFS EDW National Wilderness Areas; BLM NLCS Wilderness and Wilderness Study Areas"
+      "source": "USFS National Wilderness Areas; BLM Wilderness and Wilderness Study Areas",
+      "links": [
+        {
+          "label": "USFS wilderness service",
+          "url": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_Wilderness_01/MapServer/0"
+        },
+        {
+          "label": "BLM wilderness service",
+          "url": "https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_NLCS_WLD_WSA/MapServer/0"
+        },
+        {
+          "label": "BLM study area service",
+          "url": "https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_NLCS_WLD_WSA/MapServer/1"
+        }
+      ]
     }
   ]
 }

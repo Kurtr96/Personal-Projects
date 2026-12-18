@@ -8,8 +8,9 @@ window.ELIGIBILITY = (() => {
   const classes = {
     closed: {
       label: 'Closed',
-      note: 'Panning not allowed: military, tribal, parks, refuges, cities',
-      stroke: '#1f2226', fill: '#2a2e33', fillOpacity: 0.72, weight: 0.8,
+      note: 'Panning not allowed. Turn each kind on or off below.',
+      // Drawn solid and faded as one layer, so overlaps stay a single shade.
+      stroke: '#2a2e33', fill: '#2a2e33', fillOpacity: 1, weight: 0.5, layerOpacity: 0.72,
     },
     permission: {
       label: 'Private: permission only',
@@ -29,19 +30,30 @@ window.ELIGIBILITY = (() => {
   };
   const order = ['closed', 'permission', 'check', 'open'];
 
+  // The kinds of closed land, each with its own checkbox under "Closed".
+  const closedKinds = [
+    { key: 'military',    label: 'Military installations',                     sources: [['military', 'Census TIGER'], ['ownership', 'CPAD']] },
+    { key: 'tribal',      label: 'Tribal reservations and trust land',         sources: [['tribal', 'Census TIGER']] },
+    { key: 'statepark',   label: 'State parks',                                sources: [['ownership', 'CPAD']] },
+    { key: 'local',       label: 'County and city parks and open space',       sources: [['ownership', 'CPAD']] },
+    { key: 'wildlife',    label: 'Wildlife refuges and ecological reserves',   sources: [['ownership', 'CPAD']] },
+    { key: 'city',        label: 'Incorporated cities',                        sources: [['city', 'Census TIGER']] },
+    { key: 'otherpublic', label: 'Other public land (National Park Service, Caltrans, universities)', sources: [['ownership', 'CPAD']] },
+  ];
+
   // Managing-agency codes (set by scripts/fetch_land_status.py from CPAD) -> class.
   const agency = {
     BLM:         { cls: 'open',       why: 'BLM public land: casual hand panning needs no permit unless the land is withdrawn or someone holds a mining claim there.' },
     USFS:        { cls: 'open',       why: 'Cleveland National Forest: hand panning and non-motorized sluicing need no permit outside wilderness, withdrawals and developed sites. Stay below the high-water mark and off mining claims.' },
-    DOD:         { cls: 'closed',     why: 'Military land is closed to the public.' },
-    NPS:         { cls: 'closed',     why: 'National Park Service units prohibit mineral collecting (36 CFR 2.1).' },
-    FWS:         { cls: 'closed',     why: 'National Wildlife Refuge: mineral collecting prohibited.' },
-    STATEPARK:   { cls: 'closed',     why: 'State park: removing minerals is prohibited unless the unit designates rockhounding (14 CCR 4307, 4611).' },
-    CDFW:        { cls: 'closed',     why: 'CDFW ecological reserve or wildlife area: disturbing land and streambeds is prohibited.' },
+    DOD:         { cls: 'closed', sub: 'military',    why: 'Military land is closed to the public.' },
+    NPS:         { cls: 'closed', sub: 'otherpublic', why: 'National Park Service units prohibit mineral collecting (36 CFR 2.1).' },
+    FWS:         { cls: 'closed', sub: 'wildlife',    why: 'National Wildlife Refuge: mineral collecting prohibited.' },
+    STATEPARK:   { cls: 'closed', sub: 'statepark',   why: 'State park: removing minerals is prohibited unless the unit designates rockhounding (14 CCR 4307, 4611).' },
+    CDFW:        { cls: 'closed', sub: 'wildlife',    why: 'CDFW ecological reserve or wildlife area: disturbing land and streambeds is prohibited.' },
     SLC:         { cls: 'check',      why: 'State Lands Commission land: removing minerals generally needs a Commission permit.' },
-    STATE_OTHER: { cls: 'closed',     why: 'State agency or university land (Caltrans, CAL FIRE, UC, SDSU): not open for collecting.' },
+    STATE_OTHER: { cls: 'closed', sub: 'otherpublic', why: 'State agency or university land (Caltrans, CAL FIRE, UC, SDSU): not open for collecting.' },
     WATER:       { cls: 'check',      why: 'Water district or utility land: reservoir watersheds are usually closed except for posted recreation. Ask the district.' },
-    LOCAL:       { cls: 'closed',     why: 'City, county or district land: local parks and open space prohibit removing rock and minerals.' },
+    LOCAL:       { cls: 'closed', sub: 'local',       why: 'City, county or district land: local parks and open space prohibit removing rock and minerals.' },
     PRESERVE:    { cls: 'permission', why: 'Private conservation land (land trust, conservancy, HOA or other private holder): owner permission needed, and preserves rarely allow digging.' },
     PRIVATE:     { cls: 'permission', why: 'Private land (or land not in any public database): you need the owner\'s permission; without it, panning is trespass.' },
   };
@@ -50,9 +62,9 @@ window.ELIGIBILITY = (() => {
   const overlays = {
     wilderness: { cls: 'check',  why: 'Designated wilderness: withdrawn from mineral entry. Some forests allow incidental hand panning with no digging; others close wilderness entirely. Ask the managing office.' },
     wsa:        { cls: 'check',  why: 'BLM Wilderness Study Area: managed to protect wilderness character. Casual hand panning is usually allowed, but no surface disturbance. Confirm with BLM El Centro Field Office.' },
-    city:       { cls: 'closed', why: 'Incorporated city: residential, commercial and city open-space land; city rules ban removing minerals from public land.' },
-    tribal:     { cls: 'closed', why: 'Tribal reservation or trust land: no access without the tribe\'s permission.' },
-    military:   { cls: 'closed', why: 'Military installation: closed to the public.' },
+    city:       { cls: 'closed', sub: 'city',     why: 'Incorporated city: residential, commercial and city open-space land; city rules ban removing minerals from public land.' },
+    tribal:     { cls: 'closed', sub: 'tribal',   why: 'Tribal reservation or trust land: no access without the tribe\'s permission.' },
+    military:   { cls: 'closed', sub: 'military', why: 'Military installation: closed to the public.' },
   };
 
   function classify(layer, props) {
@@ -64,5 +76,5 @@ window.ELIGIBILITY = (() => {
     return overlays[layer] || { cls: 'check', why: 'Unclassified layer.' };
   }
 
-  return { classes, order, classify, agency, overlays };
+  return { classes, order, closedKinds, classify, agency, overlays };
 })();

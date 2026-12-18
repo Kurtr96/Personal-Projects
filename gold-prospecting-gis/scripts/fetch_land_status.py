@@ -32,6 +32,7 @@ TIGER = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb"
 SOURCES = {
     "county":     f"{TIGER}/tigerWMS_Current/MapServer/82",
     "landmass":   f"{TIGER}/USLandmass/MapServer/0",
+    "water":      f"{TIGER}/Hydro/MapServer/1",
     "city":       f"{TIGER}/tigerWMS_Current/MapServer/28",
     "tribal":     f"{TIGER}/tigerWMS_Current/MapServer/36",
     "trust":      f"{TIGER}/tigerWMS_Current/MapServer/38",
@@ -156,6 +157,16 @@ def main():
     # TIGER counties run 3 nautical miles offshore; clip to the coastline.
     land = unary_union([clean(shape(f["geometry"])) for f in query(SOURCES["landmass"], "1=1", "NAME") if f.get("geometry")])
     county = clean(county.intersection(land))
+    # The landmass layer runs offshore too, so also cut out the ocean and bays
+    # (Census areal hydrography: H2053 ocean/sea, H2051 bay/estuary/gulf/sound).
+    sea = [clean(shape(f["geometry"])) for f in query(SOURCES["water"], "MTFCC IN ('H2053','H2051')", "NAME,MTFCC")
+           if f.get("geometry")]
+    if sea:
+        county = clean(county.difference(unary_union(sea)))
+    county = polygonal(county)
+    # Remove thin ribbons (under ~4 m wide) left where the water cut meets the border, and specks.
+    county = clean(county.buffer(-2e-5).buffer(2e-5))  # ~2 m
+    county = unary_union([p for p in getattr(county, "geoms", [county]) if p.area > 1e-6])
     write("county.geojson", [to_feature(county, {"name": "San Diego County"})])
 
     def clip(features, props_fn, group_key=None, min_share=0.0):
@@ -220,21 +231,34 @@ def main():
         "wilderness": "Wilderness or Wilderness Study Area", "tribal": "Tribal land", "military": "Military installation",
         "city": "Incorporated city",
     }
+    CPAD_HOME = ("CPAD home page", "https://www.calands.org/cpad/")
+    TIGER_HOME = ("TIGERweb home page", "https://tigerweb.geo.census.gov/tigerwebmain/TIGERweb_main.html")
     sources = {
-        "private": "Computed: county minus all mapped public, tribal, military and city land",
-        "ownership": "California Protected Areas Database (CPAD), CA Natural Resources Agency",
-        "wilderness": "USFS EDW National Wilderness Areas; BLM NLCS Wilderness and Wilderness Study Areas",
-        "tribal": "US Census TIGERweb, American Indian reservations and trust land",
-        "military": "US Census TIGERweb, Military Installations",
-        "city": "US Census TIGERweb, Incorporated Places",
+        "private": ("Computed: county minus all mapped public, tribal, military and city land", []),
+        "ownership": ("California Protected Areas Database (CPAD), CA Natural Resources Agency",
+                      [CPAD_HOME, ("CPAD map service", SOURCES["cpad"])]),
+        "wilderness": ("USFS National Wilderness Areas; BLM Wilderness and Wilderness Study Areas",
+                       [("USFS wilderness service", SOURCES["wilderness"]),
+                        ("BLM wilderness service", SOURCES["blm_wild"]),
+                        ("BLM study area service", SOURCES["blm_wsa"])]),
+        "tribal": ("US Census TIGER, American Indian reservations and off-reservation trust land",
+                   [TIGER_HOME, ("Reservations service", SOURCES["tribal"]), ("Trust land service", SOURCES["trust"])]),
+        "military": ("US Census TIGER, Military Installations",
+                     [TIGER_HOME, ("Military installations service", SOURCES["military"])]),
+        "city": ("US Census TIGER, Incorporated Places", [TIGER_HOME, ("Incorporated places service", SOURCES["city"])]),
     }
+    county_links = [TIGER_HOME, ("County service", SOURCES["county"]),
+                    ("Landmass service", SOURCES["landmass"]), ("Water service", SOURCES["water"])]
+    links = lambda pairs: [{"label": l, "url": u} for l, u in pairs]
     manifest = {"updated": date.today().isoformat(), "layers": [
-        {"layer": "county", "file": "county.geojson", "title": "County boundary"}]}
+        {"layer": "county", "file": "county.geojson", "title": "County boundary and coastline",
+         "source": "US Census TIGER counties, clipped to land", "links": links(county_links)}]}
     # bottom to top
     for name in ["private", "ownership", "city", "tribal", "military", "wilderness"]:
         write(f"{name}.geojson", [to_feature(g, p) for g, p in layers[name]])
         manifest["layers"].append({"layer": name, "file": f"{name}.geojson",
-                                   "title": titles[name], "source": sources[name]})
+                                   "title": titles[name], "source": sources[name][0],
+                                   "links": links(sources[name][1])})
     (DATA / "manifest.json").write_text(json.dumps(manifest, indent=2))
     print("Done. Wrote data/manifest.json")
 

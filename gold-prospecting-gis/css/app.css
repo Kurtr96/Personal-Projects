@@ -57,6 +57,13 @@ body {
 #legend b { display: block; font-size: 14px; }
 #legend small { display: block; color: var(--muted); font-size: 12px; line-height: 1.35; }
 #legend .count { color: var(--muted); font-weight: 400; }
+#legend .kinds { list-style: none; margin: 8px 0 2px 28px; padding: 0 0 0 10px; border-left: 2px solid var(--rule); display: grid; gap: 2px; }
+#legend .kinds label { grid-template-columns: 20px 1fr; min-height: 32px; align-items: center; font-size: 13px; }
+#legend .kinds input { margin: 0; }
+#legend .src { display: block; margin: -4px 0 4px 28px; color: var(--muted); font-size: 12px; }
+#sources-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; }
+#sources-list b, #sources-list small { display: block; }
+#sources-list small { color: var(--muted); font-size: 12px; }
 
 #info-body dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; }
 #info-body dt { color: var(--muted); }

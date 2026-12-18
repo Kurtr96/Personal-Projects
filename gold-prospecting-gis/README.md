@@ -10,7 +10,8 @@ A web map for finding places in San Diego County where recreational gold panning
   - **Restricted: check first** (amber, dashed): wilderness, BLM Wilderness Study Areas, State Lands Commission and water district land
   - **Private: permission only** (light gray): private land and private preserves
   - **Closed** (dark gray): military, tribal land, state parks, county and city land, wildlife refuges and reserves, incorporated cities
-- Click any area to see who manages it and why it's classified that way.
+- **Closed** has a checkbox for each kind of closed land (military, tribal, state parks, county and city land, wildlife areas, cities, other public land), so you can see what's behind the gray. All closed land is drawn in one flat shade, even where kinds overlap.
+- Click any area to see who manages it, why it's classified that way, and links to the source data. The **Data sources** section in the sidebar links every dataset and map service.
 
 The reasoning and sources behind every class are in [docs/land-eligibility.md](docs/land-eligibility.md).
 
