@@ -8,7 +8,7 @@ window.ELIGIBILITY = (() => {
   const classes = {
     closed: {
       label: 'Closed',
-      note: 'Panning not allowed. Turn each kind on or off below.',
+      note: 'Not open for panning. Turn each kind on or off below.',
       // Drawn solid and faded as one layer, so overlaps stay a single shade.
       stroke: '#2a2e33', fill: '#2a2e33', fillOpacity: 1, weight: 0.5, layerOpacity: 0.72,
     },
@@ -28,7 +28,10 @@ window.ELIGIBILITY = (() => {
       stroke: '#ffc400', fill: '#ffd34d', fillOpacity: 0.06, weight: 2,
     },
   };
-  const order = ['closed', 'permission', 'check', 'open'];
+  // Top-level legend entries. Private and restricted land are listed (and
+  // drawn) as kinds of "closed" land; their own class still shows in the
+  // click info so you can tell "closed" from "permission" or "check first".
+  const order = ['closed', 'open'];
 
   // The kinds of closed land, each with its own checkbox under "Closed".
   const closedKinds = [
@@ -39,6 +42,8 @@ window.ELIGIBILITY = (() => {
     { key: 'wildlife',    label: 'Wildlife refuges and ecological reserves',   sources: [['ownership', 'CPAD']] },
     { key: 'city',        label: 'Incorporated cities',                        sources: [['city', 'Census TIGER']] },
     { key: 'otherpublic', label: 'Other public land (National Park Service, Caltrans, universities)', sources: [['ownership', 'CPAD']] },
+    { key: 'private',     label: 'Private land and preserves (owner permission only)', sources: [['private', 'computed: county minus all mapped land'], ['ownership', 'CPAD']] },
+    { key: 'restricted',  label: 'Restricted, check first (wilderness, study areas, water districts, State Lands)', sources: [['wilderness', 'USFS and BLM'], ['ownership', 'CPAD']] },
   ];
 
   // Managing-agency codes (set by scripts/fetch_land_status.py from CPAD) -> class.
@@ -67,7 +72,15 @@ window.ELIGIBILITY = (() => {
     military:   { cls: 'closed', sub: 'military', why: 'Military installation: closed to the public.' },
   };
 
+  // Every non-open verdict belongs to one of the closed kinds.
   function classify(layer, props) {
+    const v = baseClassify(layer, props);
+    if (v.cls === 'permission') return { ...v, sub: 'private' };
+    if (v.cls === 'check') return { ...v, sub: 'restricted' };
+    return v;
+  }
+
+  function baseClassify(layer, props) {
     if (layer === 'private') return agency.PRIVATE;
     if (layer === 'ownership') {
       return agency[props.agency] || { cls: 'check', why: `Unrecognized managing agency (${props.agency_name || 'unknown'}): verify before visiting.` };

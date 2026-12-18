@@ -77,6 +77,9 @@
     const saved = JSON.parse(localStorage.getItem('gpgis.visible') || '{}');
     // Older saves had a single "closed" switch: apply it to every kind.
     if ('closed' in saved) for (const k of subKeys) if (!(k in saved)) saved[k] = saved.closed;
+    // Private and restricted used to be their own top-level switches.
+    if ('permission' in saved && !('closed.private' in saved)) saved['closed.private'] = saved.permission;
+    if ('check' in saved && !('closed.restricted' in saved)) saved['closed.restricted'] = saved.check;
     for (const k of keys) if (k in saved) visible[k] = !!saved[k];
   } catch (_) {}
 
@@ -114,8 +117,8 @@
           const sk = 'closed.' + kind.key;
           const src = kind.sources.map(([id, label]) => {
             const url = layerMeta[id]?.links?.[0]?.url;
-            return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>` : '';
-          }).filter(Boolean).join(', ');
+            return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>` : esc(label);
+          }).join(', ');
           return `<li><label>
             <input type="checkbox" id="vis-closed-${kind.key}" data-key="${sk}" ${visible[sk] ? 'checked' : ''}>
             <span>${kind.label}${countTag(counts[sk])}</span>
@@ -186,9 +189,11 @@
   function addLayer(src, gj) {
     for (const f of gj.features || []) {
       const verdict = E.classify(src.layer, f.properties || {});
-      const key = verdict.cls === 'closed' ? 'closed.' + verdict.sub : verdict.cls;
+      // Everything that isn't open is drawn as one of the closed kinds.
+      const drawAs = verdict.cls === 'open' ? 'open' : 'closed';
+      const key = drawAs === 'closed' ? 'closed.' + verdict.sub : 'open';
       if (!groups[key]) { console.warn('No layer group for', key); continue; }
-      const lyr = L.geoJSON(f, { pane: 'cls-' + verdict.cls, style: () => styleFor(verdict.cls) });
+      const lyr = L.geoJSON(f, { pane: 'cls-' + drawAs, style: () => styleFor(drawAs) });
       lyr.on('click', () => showInfo(src, f.properties || {}, verdict));
       lyr.addTo(groups[key]);
       counts[key]++;
