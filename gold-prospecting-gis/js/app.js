@@ -162,8 +162,18 @@
     ? ' · ' + links.map(l => `<a href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join(' · ')
     : '';
 
+  // Overlay layers loaded from files written by their own scripts.
+  const OVERLAY_SOURCES = [
+    { title: 'Near-water filter', source: 'USGS National Hydrography Dataset (high resolution): streams, washes, lakes and ponds, buffered 100 ft',
+      links: [{ label: 'NHD home page', url: 'https://www.usgs.gov/national-hydrography/national-hydrography-dataset' },
+              { label: 'NHD map service', url: 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer' }] },
+    { title: 'Gold mines and prospects', source: 'USGS Mineral Resources Data System (MRDS), gold sites in San Diego County',
+      links: [{ label: 'MRDS home page', url: 'https://mrdata.usgs.gov/mrds/' },
+              { label: 'MRDS web service', url: 'https://mrdata.usgs.gov/services/wfs/mrds?service=WFS&request=GetCapabilities' }] },
+  ];
+
   function renderSources(manifest) {
-    document.getElementById('sources-list').innerHTML = manifest.layers.map(l => `
+    document.getElementById('sources-list').innerHTML = [...manifest.layers, ...OVERLAY_SOURCES].map(l => `
       <li><b>${esc(l.title)}</b><small>${esc(l.source || '')}</small>
       ${l.links?.length ? `<small>${l.links.map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)}</a>`).join(' · ')}</small>` : ''}</li>`).join('');
     document.getElementById('sources').hidden = false;
@@ -248,6 +258,65 @@
     L.geoJSON(gj, { pane: 'county', style: { color: '#ffd34d', weight: 2.5, fill: false }, interactive: false }).addTo(map);
   }
 
+  // ---------- Overlays: gold mines and the near-water filter ----------
+  map.createPane('mines').style.zIndex = 460;
+  const ov = { water: false, mines: true };
+  try { Object.assign(ov, JSON.parse(localStorage.getItem('gpgis.overlays') || '{}')); } catch (_) {}
+  const ovLayers = { water: null, mines: null };
+  const ovLoading = {};
+
+  const PRODUCED = new Set(['Producer', 'Past Producer']);
+  function mineMarker(f, latlng) {
+    const produced = PRODUCED.has(f.properties.status);
+    return L.circleMarker(latlng, {
+      pane: 'mines', radius: produced ? 6 : 5, weight: 2,
+      color: '#ffcf33', fillColor: produced ? '#ffcf33' : '#15181d', fillOpacity: 1,
+    });
+  }
+  function minePopup(p) {
+    return `<b>${esc(p.name)}</b><br>${esc(p.status)}<br><small>Commodities: ${esc(p.commodities)}</small>` +
+      (p.url ? `<br><a href="${esc(p.url)}" target="_blank" rel="noopener">USGS record</a>` : '');
+  }
+
+  async function loadOverlay(name) {
+    if (ovLayers[name] || ovLoading[name]) return ovLoading[name];
+    ovLoading[name] = (async () => {
+      const r = await fetch(`data/${name === 'mines' ? 'gold_mines' : 'far_from_water'}.geojson`);
+      if (!r.ok) throw new Error(r.status);
+      const gj = await r.json();
+      if (name === 'mines') {
+        ovLayers.mines = L.geoJSON(gj, { pointToLayer: mineMarker, onEachFeature: (f, l) => l.bindPopup(minePopup(f.properties)) });
+        document.getElementById('mines-count').textContent = `(${gj.features.length})`;
+      } else {
+        // Same pane and style as closed land, so gray never doubles up. Clicks
+        // pass through to the land underneath.
+        ovLayers.water = L.geoJSON(gj, { pane: 'cls-closed', interactive: false, style: () => styleFor('closed') });
+      }
+    })();
+    try { await ovLoading[name]; } catch (err) {
+      console.warn('Could not load overlay', name, err);
+      if (name === 'water') document.getElementById('water-note').textContent = '(data not downloaded yet: run scripts/fetch_water.py)';
+    } finally { ovLoading[name] = null; }
+  }
+
+  async function applyOverlay(name) {
+    if (ov[name]) {
+      await loadOverlay(name);
+      if (ov[name] && ovLayers[name]) ovLayers[name].addTo(map);
+    } else if (ovLayers[name]) {
+      map.removeLayer(ovLayers[name]);
+    }
+  }
+
+  const ovList = document.getElementById('overlays');
+  for (const box of ovList.querySelectorAll('input[data-ov]')) box.checked = ov[box.dataset.ov];
+  ovList.addEventListener('change', e => {
+    const name = e.target.dataset.ov; if (!name) return;
+    ov[name] = e.target.checked;
+    applyOverlay(name);
+    try { localStorage.setItem('gpgis.overlays', JSON.stringify(ov)); } catch (_) {}
+  });
+
   renderLegend();
-  loadData();
+  loadData().then(() => { applyOverlay('mines'); applyOverlay('water'); });
 }

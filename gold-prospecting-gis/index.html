@@ -28,6 +28,26 @@
     <p id="data-status" class="note"></p>
   </section>
 
+  <section>
+    <h2>Overlays</h2>
+    <ul id="overlays">
+      <li>
+        <label><input type="checkbox" id="ov-water" data-ov="water">
+          <span class="sw water"></span>
+          <span><b>Near-water filter</b><small>Grays out everything more than 100 ft from a stream, wash, lake or pond.</small></span>
+        </label>
+        <small class="src">Source: <a href="https://www.usgs.gov/national-hydrography/national-hydrography-dataset" target="_blank" rel="noopener">USGS National Hydrography Dataset</a> <span id="water-note"></span></small>
+      </li>
+      <li>
+        <label><input type="checkbox" id="ov-mines" data-ov="mines" checked>
+          <span class="sw mines"><i></i></span>
+          <span><b>Gold mines and prospects <span class="count" id="mines-count"></span></b><small>Filled: producer or past producer. Hollow: prospect or occurrence.</small></span>
+        </label>
+        <small class="src">Source: <a href="https://mrdata.usgs.gov/mrds/" target="_blank" rel="noopener">USGS Mineral Resources Data System</a></small>
+      </li>
+    </ul>
+  </section>
+
   <section id="info" hidden>
     <h2>Selected area</h2>
     <div id="info-body"></div>
