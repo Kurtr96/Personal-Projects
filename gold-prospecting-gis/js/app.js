@@ -167,6 +167,8 @@
     { title: 'Near-water filter', source: 'USGS National Hydrography Dataset (high resolution): streams, washes, lakes and ponds, buffered 100 ft',
       links: [{ label: 'NHD home page', url: 'https://www.usgs.gov/national-hydrography/national-hydrography-dataset' },
               { label: 'NHD map service', url: 'https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer' }] },
+    { title: 'Water lines (NHD map tiles)', source: 'USGS The National Map, Hydro Cached tile service (pre-drawn NHD)',
+      links: [{ label: 'Tile service', url: 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer' }] },
     { title: 'Gold mines and prospects', source: 'USGS Mineral Resources Data System (MRDS), gold sites in San Diego County',
       links: [{ label: 'MRDS home page', url: 'https://mrdata.usgs.gov/mrds/' },
               { label: 'MRDS web service', url: 'https://mrdata.usgs.gov/services/wfs/mrds?service=WFS&request=GetCapabilities' }] },
@@ -260,9 +262,17 @@
 
   // ---------- Overlays: gold mines and the near-water filter ----------
   map.createPane('mines').style.zIndex = 460;
-  const ov = { water: false, mines: true };
+  map.createPane('hydro').style.zIndex = 455;
+  map.getPane('hydro').style.pointerEvents = 'none';
+  const ov = { water: false, hydro: false, mines: true };
   try { Object.assign(ov, JSON.parse(localStorage.getItem('gpgis.overlays') || '{}')); } catch (_) {}
-  const ovLayers = { water: null, mines: null };
+  const ovLayers = {
+    water: null, mines: null,
+    // USGS's pre-drawn NHD tiles (transparent PNGs); native tiles stop at zoom 16.
+    hydro: L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}', {
+      pane: 'hydro', maxNativeZoom: 16, maxZoom: 19, attribution: 'USGS The National Map: National Hydrography Dataset',
+    }),
+  };
   const ovLoading = {};
 
   const PRODUCED = new Set(['Producer', 'Past Producer']);
@@ -318,5 +328,5 @@
   });
 
   renderLegend();
-  loadData().then(() => { applyOverlay('mines'); applyOverlay('water'); });
+  loadData().then(() => { for (const name of ['mines', 'water', 'hydro']) applyOverlay(name); });
 }

@@ -68,6 +68,7 @@ body {
 #overlays input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--gold); }
 #overlays .sw { width: 22px; height: 16px; margin-top: 3px; border-radius: 3px; }
 #overlays .sw.water { background: linear-gradient(90deg, #2a2e33b8 0 30%, #3b8fd9 30% 40%, transparent 40% 60%, #3b8fd9 60% 70%, #2a2e33b8 70%); border: 1px solid #5a616b; }
+#overlays .sw.hydro { background: linear-gradient(160deg, transparent 0 40%, #4aa3f0 40% 55%, transparent 55%); border: 1px solid #5a616b; }
 #overlays .sw.mines { display: grid; place-items: center; }
 #overlays .sw.mines i { width: 12px; height: 12px; border-radius: 50%; background: #ffcf33; }
 #overlays b { display: block; font-size: 14px; }

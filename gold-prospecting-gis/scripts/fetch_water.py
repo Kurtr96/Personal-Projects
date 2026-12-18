@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build the "near water" filter from the USGS National Hydrography Dataset.
 
-Downloads NHD high-resolution flowlines, stream/wash areas and lakes/ponds for
-San Diego County, buffers them by 100 ft, and writes
+Downloads the NHD high-resolution GeoPackages for the two watersheds that
+cover San Diego County (HU4 1807 Southern California Coastal and 1810
+Southern Mojave-Salton Sea) from USGS's bulk download store, reads only the
+features inside the county, buffers them by 100 ft, and writes
 data/far_from_water.geojson: the parts of the county MORE than 100 ft from
 mapped water, which the map grays out when the water filter is on.
 
@@ -15,30 +17,36 @@ Left out: canals/ditches (336), pipelines (428), connectors (334), coastline
 (566), underground conduits (420), reservoirs (436), swamps/marshes (466),
 playas (361), estuaries (493).
 
-Usage:  pip install shapely && python3 scripts/fetch_water.py
-Needs data/county.geojson from scripts/fetch_land_status.py.
+Usage:  pip install shapely && python3 scripts/fetch_water.py [--cache DIR]
+Needs data/county.geojson from scripts/fetch_land_status.py. The downloads
+(about 280 MB zipped, 740 MB unzipped) go to a temporary folder unless
+--cache names one to keep them in; they are never committed.
 """
+import argparse
 import json
 import math
 import re
-import sys
-import time
-import urllib.parse
+import sqlite3
+import struct
+import tempfile
 import urllib.request
+import zipfile
 from datetime import date
 from pathlib import Path
 
-from shapely import make_valid
+from shapely import force_2d, make_valid, wkb
 from shapely.geometry import box, mapping, shape
 from shapely.ops import transform, unary_union
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
-NHD = "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer"
-LAYERS = {
-    "flowline":  (6,  "ftype IN (460, 558)"),
-    "area":      (9,  "FTYPE IN (460, 484, 537)"),
-    "waterbody": (12, "FTYPE = 390"),
+HU4S = ["1807", "1810"]
+ZIP_URL = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Hydrography/NHD/HU4/GPKG/NHD_H_{}_HU4_GPKG.zip"
+# table -> SQL filter on ftype
+TABLES = {
+    "NHDFlowline":  "ftype IN (460, 558)",
+    "NHDArea":      "ftype IN (460, 484, 537)",
+    "NHDWaterbody": "ftype = 390",
 }
 BUFFER_M = 30.48          # 100 ft
 SIMPLIFY_M = 3.0
@@ -53,46 +61,42 @@ to_m = lambda x, y, z=None: ((x - LON0) * KX, (y - LAT0) * KY)
 to_deg = lambda x, y, z=None: (x / KX + LON0, y / KY + LAT0)
 
 
-def query(layer, where, bbox):
-    url = f"{NHD}/{layer}/query"
-    feats, offset = [], 0
-    while True:
-        params = {
-            "where": where, "outFields": "OBJECTID,ftype,fcode", "f": "geojson", "outSR": 4326,
-            "geometry": ",".join(map(str, bbox)), "geometryType": "esriGeometryEnvelope",
-            "inSR": 4326, "spatialRel": "esriSpatialRelIntersects",
-            "maxAllowableOffset": 0.00002, "geometryPrecision": 6,
-            "resultOffset": offset, "resultRecordCount": 2000,
-        }
-        body = urllib.parse.urlencode(params).encode()
-        for attempt in range(5):
-            try:
-                req = urllib.request.Request(url, data=body, headers={"User-Agent": "gold-prospecting-gis/1.0"})
-                with urllib.request.urlopen(req, timeout=300) as r:
-                    gj = json.load(r)
-                if "error" in gj:
-                    raise RuntimeError(gj["error"])
-                break
-            except Exception as e:
-                if attempt == 4:
-                    raise
-                print(f"    retry ({e})", file=sys.stderr)
-                time.sleep(3 * 2 ** attempt)
-        page = gj.get("features", [])
-        feats += page
-        if not page or not (gj.get("exceededTransferLimit") or gj.get("properties", {}).get("exceededTransferLimit")):
-            return feats
-        offset += len(page)
+def gpkg_geom(blob):
+    """Decode a GeoPackage geometry blob (header + WKB) to a 2D shapely geometry."""
+    flags = blob[3]
+    env = {0: 0, 1: 32, 2: 48, 3: 48, 4: 64}[(flags >> 1) & 0b111]
+    return force_2d(wkb.loads(bytes(blob[8 + env:])))
 
 
-def tiles():
-    y = BBOX[1]
-    while y < BBOX[3]:
-        x = BBOX[0]
-        while x < BBOX[2]:
-            yield (round(x, 4), round(y, 4), round(min(x + TILE, BBOX[2]), 4), round(min(y + TILE, BBOX[3]), 4))
-            x += TILE
-        y += TILE
+def fetch_gpkg(hu4, cache):
+    """Download and unzip one watershed's NHD GeoPackage, reusing a cached copy."""
+    gpkg = cache / f"NHD_H_{hu4}_HU4_GPKG.gpkg"
+    if gpkg.exists():
+        return gpkg
+    zpath = cache / f"NHD_{hu4}.zip"
+    print(f"  downloading NHD watershed {hu4}…")
+    req = urllib.request.Request(ZIP_URL.format(hu4), headers={"User-Agent": "gold-prospecting-gis/1.0"})
+    with urllib.request.urlopen(req, timeout=900) as r, open(zpath, "wb") as out:
+        while chunk := r.read(1 << 20):
+            out.write(chunk)
+    with zipfile.ZipFile(zpath) as z:
+        name = next(n for n in z.namelist() if n.endswith(".gpkg"))
+        with z.open(name) as src, open(gpkg, "wb") as out:
+            while chunk := src.read(1 << 20):
+                out.write(chunk)
+    zpath.unlink()
+    return gpkg
+
+
+def read_features(gpkg, table, where, bounds):
+    """Yield (fcode, geometry) for features in the bounding box, using the GeoPackage R-tree."""
+    con = sqlite3.connect(f"file:{gpkg}?mode=ro", uri=True)
+    sql = (f"SELECT t.fcode, t.SHAPE FROM {table} t JOIN rtree_{table}_SHAPE r ON t.OBJECTID = r.id "
+           f"WHERE r.maxx >= ? AND r.minx <= ? AND r.maxy >= ? AND r.miny <= ? AND ({where})")
+    for fcode, blob in con.execute(sql, (bounds[0], bounds[2], bounds[1], bounds[3])):
+        if blob:
+            yield fcode, gpkg_geom(blob)
+    con.close()
 
 
 def polygonal(g):
@@ -103,28 +107,36 @@ def polygonal(g):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", type=Path, help="folder to keep the NHD downloads in")
+    args = ap.parse_args()
+    tmp = None
+    if args.cache:
+        cache = args.cache
+        cache.mkdir(parents=True, exist_ok=True)
+    else:
+        tmp = tempfile.TemporaryDirectory()
+        cache = Path(tmp.name)
+
     county_gj = json.loads((DATA / "county.geojson").read_text())
     county = transform(to_m, unary_union([shape(f["geometry"]) for f in county_gj["features"]]))
 
+    county_deg = transform(to_deg, county)
+    bounds = county_deg.bounds
+
     lines, polys, stats = [], [], {}
-    for name, (layer, where) in LAYERS.items():
-        seen = set()
-        for i, t in enumerate(tiles()):
-            for f in query(layer, where, t):
-                g = f.get("geometry")
-                if not g:
+    for hu4 in HU4S:
+        gpkg = fetch_gpkg(hu4, cache)
+        for table, where in TABLES.items():
+            n = 0
+            for fcode, g in read_features(gpkg, table, where, bounds):
+                if not g.intersects(county_deg):
                     continue
-                p = f.get("properties", {})
-                key = p.get("OBJECTID") or p.get("objectid") or f.get("id")
-                if key in seen:  # features crossing tile edges come back twice
-                    continue
-                seen.add(key)
-                code = p.get("fcode") or p.get("FCODE")
-                stats[f"{name} {code}"] = stats.get(f"{name} {code}", 0) + 1
-                geom = transform(to_m, shape(g))
-                (lines if name == "flowline" else polys).append(geom)
-            print(f"  {name}: tile {i + 1}, {len(seen)} features so far", end="\r")
-        print(f"  {name}: {len(seen)} features              ")
+                stats[f"{table} {fcode}"] = stats.get(f"{table} {fcode}", 0) + 1
+                geom = transform(to_m, g)
+                (lines if table == "NHDFlowline" else polys).append(geom)
+                n += 1
+            print(f"  watershed {hu4} {table}: {n} features in the county")
 
     print("Buffering by 100 ft and merging…")
     near = unary_union([unary_union(lines).buffer(BUFFER_M, resolution=4)] +
@@ -158,6 +170,8 @@ def main():
             "feature_counts": stats}
     (DATA / "water_meta.json").write_text(json.dumps(meta, indent=2))
     print("  feature counts by fcode:", stats)
+    if tmp:
+        tmp.cleanup()
 
 
 if __name__ == "__main__":
